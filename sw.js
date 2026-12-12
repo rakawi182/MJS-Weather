@@ -1,7 +1,7 @@
 /* MJS Weather service worker.
    Caches only the app shell (this page, manifest, icons) so the page opens offline and can be installed.
    Everything from other origins (Open-Meteo, JMA Himawari tiles, NASA GIBS, geocoding) is never touched or cached. */
-const VERSION = "mjs-weather-c79-pwa1";
+const VERSION = "mjs-weather-c86-pwa1";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png", "./favicon.png"];
 
 self.addEventListener("install", (e) => {

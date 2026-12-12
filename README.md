@@ -21,6 +21,7 @@ Seven tabs: **Overview · Surface · Convection · Satellite · Surroundings · 
 - **Satellite.** Himawari-9 B13 (infrared), B08 (water vapour) and B03 (visible) from JMA tiles: parallax-corrected cold tops, local cloud flow, projected cold-cloud outlines, growth/decay map, cold-core tracker, IR loop.
 - **Radar-style view.** Model rain frames (−1 h … +3 h) fitted to the cold-cloud index of the latest IR scan; a fit that lands on the search limit (±18 km) is not used.
 - **Interpretation.** "Weather now" classification, interpretive flags and an event timeline.
+- **Verification and METAR.** The Verify button scores logged rows against IMERG (30 min). METAR WARR (Juanda) can be fetched or pasted as an independent observation, kept apart from your own log.
 - **Observation log.** Enter Rain, Thunder, Dry and Sky observations (UTC); they are joined to the CSV row when you export.
 - **CSV log.** One row per run (`ifs_point_log.csv`, about 635 columns) for later analysis.
 
@@ -50,15 +51,15 @@ All paths in the manifest and the service worker are relative, so they work unde
 
 ## Data, privacy and storage
 
-- Coordinates you enter are sent to **Open-Meteo** (forecast, ensemble, geocoding) and, for the place name, to **BigDataCloud**'s reverse-geocoding client API. Satellite tiles are requested from **JMA** by tile number and IMERG tiles from **NASA GIBS**.
+- Coordinates you enter are sent to **Open-Meteo** (forecast, ensemble, geocoding) and, for the place name, to **BigDataCloud**'s reverse-geocoding client API. When you fetch METAR, the request to aviationweather.gov goes through a public CORS relay (corsproxy.io, allorigins.win or codetabs.com) or through your own proxy URL if you set one, so the relay sees that request. Satellite tiles are requested from **JMA** by tile number and IMERG tiles from **NASA GIBS**.
 - No analytics, no tracking, no server of its own.
-- The browser stores the observation log (`mjs_obs_v1`), calibration caches and the IR history in `localStorage`. **Storage is per origin**: the copy opened from a file and the copy on GitHub Pages do not share it. The observation log has an export (CSV) but no import, and it is not tied to a location, so export and clear it before you switch coordinates in the same browser.
+- The browser stores the observation log (`mjs_obs_v1`), METAR reports (`mjs_metar_v1`) and the optional proxy URL (`mjs_metar_proxy`), calibration caches and the IR history in `localStorage`. **Storage is per origin**: the copy opened from a file and the copy on GitHub Pages do not share it. The observation log has an export (CSV) but no import, and it is not tied to a location, so export and clear it before you switch coordinates in the same browser.
 
 ## Files
 
 | File | Purpose |
 |---|---|
-| `index.html` | The application (MJS Weather C79 plus PWA hooks in the `<head>` and a short script that registers the service worker) |
+| `index.html` | The application (MJS Weather C86 plus PWA hooks in the `<head>` and a short script that registers the service worker) |
 | `manifest.webmanifest` | Web app manifest (name, colours, icons) |
 | `sw.js` | Service worker: caches the app shell only |
 | `icon.svg`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`, `favicon.png` | Icons |

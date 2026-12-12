@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MJS Weather C79 – IFS HRES + Himawari B13/B08/B03</title>
+<title>MJS Weather C86 – IFS HRES + Himawari B13/B08/B03</title>
 <meta name="theme-color" content="#0b1017">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -458,7 +458,7 @@ table.irt{width:100%;border-collapse:collapse;font:11px/1.35 var(--mono);text-al
 <main>
 <header class="top">
 <div class="mark" aria-hidden="true"><svg viewBox="0 0 28 28" fill="none"><circle cx="14" cy="14" r="11.5" stroke="#5ccbc0" stroke-opacity=".45"/><circle cx="14" cy="14" r="6.5" stroke="#5ccbc0" stroke-opacity=".3"/><path d="M14 2.5v23M2.5 14h23" stroke="#5ccbc0" stroke-opacity=".18"/><g class="sw"><path d="M14 14L14 2.5A11.5 11.5 0 0 1 24 8.2Z" fill="#5ccbc0" fill-opacity=".28"/><path d="M14 14V2.5" stroke="#8ff0e4" stroke-width="1.4" stroke-linecap="round"/></g><circle cx="14" cy="14" r="1.8" fill="#8ff0e4"/></svg></div>
-<div class="ttl"><h1>MJS Weather<span>C79</span></h1>
+<div class="ttl"><h1>MJS Weather<span>C86</span></h1>
 <p>ECMWF IFS HRES 9 km · Open-Meteo · Himawari B13 + B08 + B03 (daytime)</p></div>
 <div class="clock" aria-label="Current UTC time"><span id="utcclock"><i></i>--:--:--</span><small>UTC</small></div>
 </header>
@@ -477,7 +477,7 @@ table.irt{width:100%;border-collapse:collapse;font:11px/1.35 var(--mono);text-al
 <label>IR wide view (1 = 9 tiles, 0 = 2 tiles) <input id="irwide" value="0" inputmode="numeric"></label>
 <label>IR tile offset (1 = on, 0 = off) <input id="iroff" value="1" inputmode="numeric"></label></div></details>
 </div>
-<div class="actions"><button id="go">Fetch</button><button class="s" id="csv">CSV</button><button class="s" id="cal">Calibrate cell</button></div>
+<div class="actions"><button id="go">Fetch</button><button class="s" id="csv">CSV</button><button class="s" id="cal">Calibrate cell</button><button class="s" id="verify">Verify</button></div>
 <details class="obs" id="obsbox"><summary>Observation log (<span id="obsn">0</span> entries)</summary>
 <div class="fields">
 <label>From (UTC) <input id="obsfrom" placeholder="blank = now"></label>
@@ -489,10 +489,19 @@ table.irt{width:100%;border-collapse:collapse;font:11px/1.35 var(--mono);text-al
 <div id="obslist"></div>
 <div class="actions" style="margin-top:8px"><button class="s" id="obscsv" type="button">Observations CSV</button><button class="s" id="obsclr" type="button">Clear all</button></div>
 </details>
+<details class="obs" id="metbox"><summary>METAR WARR Juanda (<span id="metn">0</span> reports)</summary>
+<label>Own proxy URL (optional, leave blank) <input id="metproxy" placeholder="https://your-worker.workers.dev" autocomplete="off"></label>
+<div class="actions" style="margin:8px 0"><button class="s" id="metfetch" type="button">Fetch METAR</button><button class="s" id="metclr" type="button">Clear</button></div>
+<label>Paste METAR / SPECI lines<textarea id="metpaste" rows="3" placeholder="METAR WARR 120530Z 27008KT 9999 FEW018CB 31/25 Q1008 NOSIG=" style="font:12px var(--mono);color:var(--tx);background:var(--inset);border:1px solid var(--line2);border-radius:10px;padding:8px;width:100%"></textarea></label>
+<div class="fields" style="margin-top:8px"><label>Date of pasted lines (UTC, blank = nearest to now) <input id="metref" placeholder="YYYY-MM-DD"></label><div class="actions" style="align-items:flex-end"><button class="s" id="metimp" type="button">Import pasted</button></div></div>
+<span class="sm">Reports are kept apart from your own observations (the airport is about 29 km from the default site) and are joined to a row only within ±30 min. Fetch also pulls the last 36 h of WARR automatically every time (at most once per 6 min) through a public relay, because aviationweather.gov blocks direct browser access. If the relay is down, paste reports or set your own proxy (metar_worker.js).</span>
+<span class="sm" id="metstat" style="display:block;margin:6px 0"></span>
+<div id="metlist"></div></details>
 </section>
 <div id="pname"></div>
 <div id="hits"></div>
 <div id="status"></div>
+<div id="verifybox"></div>
 <div id="kpi" class="kpi"></div>
 <div id="hero" class="hero" role="button" tabindex="0" aria-label="Open the overview" hidden></div>
 <nav id="tabs" class="tabs" role="tablist" aria-label="Result sections" hidden></nav>
@@ -513,6 +522,7 @@ table.irt{width:100%;border-collapse:collapse;font:11px/1.35 var(--mono);text-al
 <details class="notes">
 <summary>Methods and notes</summary>
 <div class="nbody">
+<p class="note">C80 · IR gate for the arrival estimates, version column and tidier CSV export. (1) <b>IR gate.</b> Each model rain cell (≥ 0.5 mm/h) is given a weight from the coldest IR brightness temperature within 7 km of its position in the latest complete scan (≤ 45 min old): 1 at ≤ 240 K, falling linearly to 0.1 at ≥ 270 K. The cell is first moved from the centre of the hourly field to the scan time with the steering wind. The “steering advection” arrival rows, the other motion vectors and the C73 rows count only cells with weight ≥ 0.5 (about ≤ 255 K); the ETA cone (P30, P60, P10–P90) keeps every cell but includes it in a member with probability equal to its weight, so warm-topped rain is down-weighted, not removed. Cells with no usable IR (no scan, scan too old, outside the mosaic) keep weight 1 and the page says so. Reason: in the logs of 23 and 24 Nov 2026 the cone gave P60 of 67 % (clear sky, IR 295 K at the cell) and 81–91 % for 1.5 h (site dry, IR near the cell 270–285 K) while the observed rain arrived about 1.5–2.5 h later; the cell that did arrive (24 Nov 08:15 UTC) had a window minimum of 210 K. Limits: only cold-top rain is supported (warm-rain showers with tops warmer than 255 K are weighted down, as in the 25 Nov 04:23 UTC case, which the gate does not help either), parallax and the 4.85 km pixel are covered only by the 7 km radius, thresholds are [heur] and checked against two events. New CSV columns nb_irg_n, nb_irg_state, nb_irg_near_T; the random sequence of the cone changes when a cell has weight < 1. (2) <b>CSV:</b> new column app_ver; rows are sorted by time and identical rows are dropped; the file is named ifs_point_log_YYYYMMDD_HHMMZ.csv from the last row (UTC). (3) <b>Sky, B03 veto.</b> In daylight, when the IR mask gives ≥ 80 % cloud but the B03 albedo of the window is low (mean < 0.15 and 95th percentile < 0.20) with no ice top at the site and ≤ 10 % of the window colder than 0 °C, the cloud share is limited to (albedo − 0.04) / 0.26. Reason: 24 Nov 2026 02:44 UTC, sky logged clear, IR mask 100 % because the IFS skin temperature (39.6 °C) was too warm, B03 albedo 0.126 (mean) and 0.073 at the site. Replayed on the logs it fires on that row and on one unlabelled row (23 Nov 02:15 UTC); one labelled case only. The other direction (B03 bright, IR share low) is not changed. New CSV columns now_sky_ir_raw_pct and now_sky_vis_veto. (4) <b>Logged only, no rule changed:</b> now_models6_wet and now_models6_n count the models with ≥ 0.5 mm over IFS, GFS, ICON, JMA, UKMO and AIFS. Replayed on the logs, “at least half of six” would confirm rain on 25 Nov 04:23 UTC (rain and thunder logged) but also on 24 Nov 05:30–06:00 UTC (dry), so the vote rule of C21 stays at more than half of the four models until more labelled cases exist. Rain map: the rings and ETA labels of C73 are drawn only for cells that pass the IR gate; a cell without a cold top near it keeps its rain dot but gets no ring (before this fix it would have been drawn as “moving away”). Not changed: rain classes, thresholds, thunder tiers.</p>
 <p class="note">C79 · two changes that alter values (all other C7x are display only). (1) <b>ETA counted from the target time.</b> The rain cells come from the hourly sum that ends at the next hour stamp, so they sit where the rain was on average, half an hour before that stamp. Until C78 the closest-pass time was counted from that position as if it were the target time, so within one hour the ETA hardly moved (in the logs of 21 and 23 Nov: 100.3 → 100.7 min after 30 min, 16.7 → 16.2 min after 30 min, 25.8 → 25.5 → 25.3 min after 46 min). Now the cell is moved on by the motion vector × (target time − centre of the field) before the pass is counted: t0 = t0(field position) − age. A cell whose closest point is already behind it drops out of the approach list (moving away or abeam), a cell in the next hour field is counted from its own centre. This applies to every motion vector, to the 300 members of the ETA cone (so ≤ 30 / ≤ 60 min and the P10–P90 move with it), to the flag inputs that use the ETA, to the ETA labels of the C73 rings, and to the C72 time lines of the rain map, which now sit at the distance of (minutes + age) × speed. Distances at the closest pass are unchanged. New column nb_field_age_min = minutes since the centre of the field (−30 … +30). The step at the hour boundary is not smoothed. The hourly sum is an average over a moving cell, so its centre is an approximation. [heur] (2) <b>Radar fit not used at the search limit.</b> If the best shift of the model field to the cold-cloud index lies on the border of the search window (±18 km), it is treated as no fit: the field is shown unshifted and rad_fit_ok = 0, rad_fit_dx_km = rad_fit_dy_km = 0; the best correlation is still logged. In the logs of 21 and 23 Nov about half of the fits sat on that border with correlations ≤ 0.6.</p>
 <p class="note">C78 · tidy-up of the rain map and one added number (display only; no value, flag, rule or CSV column changed). (1) The white outlines of the cold cloud after 30 and 60 min are drawn on a 3 km grid with gaps of one cell closed and regions below about 70 km² left out, and the 60 min outline is thinner and fainter; the cold-top squares are unchanged. (2) One line under the rain map explains the rain centroid cross, the pattern-shift arrow and the IR-drift arrow. (3) The pattern-shift arrow is thinner and fainter and is shortened when its tip would leave the map; its tooltip says that the direction often flips from one hour to the next. (4) The line “Cloud ≤ 235 K” of the arrival block shows the share of the cloud that cools ≥ 1.5 K per 10 min for the last scan pairs, for example 47 → 31 → 5 %; it is the same number as in the growth map, recomputed for earlier scan pairs, with no threshold or verdict, and it is not written to the CSV. A falling share means that the cloud is losing strength, which the edge ETA does not know (it assumes no growth or decay).</p>
 <p class="note">C77 · the steering speed label on the polar maps also gets the half-opaque plate in the background colour (display only), so the white cold-cloud outlines no longer run through the digits. Nothing else changed.</p>
@@ -1422,6 +1432,7 @@ const SV = [850, 700, 500];                                           // levels 
 const WL = [925, 850, 700, 600, 500];                                 // C10: levels of the pressure-weighted steering (cloud-layer mean) wind
 const UL = [400, 300, 250, 200];                                      // C10: upper-level winds, used only to identify what the IR cloud motion follows
 const WALL = [...new Set(WL.concat(UL))];
+const PX = [925, 600, 400, 300, 250, 200];   // C85: extra levels of T, RH and Z for the vertical-profile indices
 const compass = b => ["N","NE","E","SE","S","SW","W","NW"][Math.round((((b % 360) + 360) % 360) / 45) % 8];
 const angDiff = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
 const bearingDeg = (a1, o1, a2, o2) => { const p1 = rad(a1), p2 = rad(a2), dl = rad(o2 - o1);
@@ -1469,7 +1480,7 @@ async function fetchNB(lat, lon, R) {      // one request, 69 locations (C18), H
 }
 async function fetchSteer(lat, lon) {      // winds, T, RH and geopotential height on 850/700/500 hPa from the 0.25° open-data IFS (HRES 9 km has no pressure levels)
   const vars = WALL.flatMap(L => ["wind_speed_" + L + "hPa", "wind_direction_" + L + "hPa"])
-    .concat(SV.flatMap(L => ["temperature_" + L + "hPa", "relative_humidity_" + L + "hPa", "geopotential_height_" + L + "hPa"]));
+    .concat(SV.concat(PX).flatMap(L => ["temperature_" + L + "hPa", "relative_humidity_" + L + "hPa", "geopotential_height_" + L + "hPa"]));
   let err = "";
   for (let a = 0; a < 3; a++) {
     const p = new URLSearchParams({ latitude: lat, longitude: lon, models: "ecmwf_ifs025", cell_selection: "nearest", timeformat: "unixtime",
@@ -1556,6 +1567,61 @@ function stabAnalyse(steerJ, x, t, uv10) {
   ];
   ["st_K", "st_TT", "st_VT", "st_CT", "st_LI", "st_SI", "st_fzl_m", "st_shear_10_500", "st_dpd700", "st_Td850", "st_Td700"].forEach(k => P_KEYS.add(k));
   return { items, lv, K, TT, LI, SI, fz, sh };
+}
+
+/* ---------- C85: vertical profile, 925–200 hPa (IFS 0.25°): LFC/EL, DCAPE, 0–3 / 0–6 km shear, isotherm and wet-bulb-zero heights ---------- */
+// Coarse: ~9 levels, linear in ln p, no virtual-temperature correction. Display and CSV only, no flag uses it. Values are an indication, not a sounding.
+const PFL = [925, 850, 700, 600, 500, 400, 300, 250, 200];
+function moistT(thE, P2) {   // saturated pseudo-adiabat through theta-E (same formula as parcelT), °C
+  const f = Tk => { const es = esat(Tk - 273.15), rs = mixr(es, P2); return Tk * Math.pow(1000 / (P2 - es), C.kappa) * Math.exp((3036 / Tk - 1.78) * rs * (1 + 0.448 * rs)) - thE; };
+  let lo = 150, hi = 340; for (let k = 0; k < 60; k++) { const m = (lo + hi) / 2; if (f(m) > 0) hi = m; else lo = m; } return (lo + hi) / 2 - 273.15;
+}
+function profAnalyse(steerJ, x, t, uv10, ht) {
+  if (!steerJ || !steerJ.hourly) return null;
+  const h = steerJ.hourly, br = bracket(h.time, t); if (!br) return null;
+  const G = n => { const a = h[n] || h[n + "_ecmwf_ifs025"]; return a && a[br.i] != null && a[br.i + 1] != null ? a[br.i] * (1 - br.w) + a[br.i + 1] * br.w : null; };
+  const nd = [{ P: x.P, T: x.T, Td: x.Td, Z: ht }];   // nodes from the surface upwards
+  PFL.forEach(L => { const T = G("temperature_" + L + "hPa"), RH = G("relative_humidity_" + L + "hPa"), Z = G("geopotential_height_" + L + "hPa");
+    if (T == null || RH == null || Z == null || L >= x.P - 5 || Z <= ht + 20) return; nd.push({ P: L, T, Td: dewpt(clamp(RH, 1, 100) / 100 * esat(T)), Z }); });
+  if (nd.length < 5) return { items: [["pf_src", "Vertical profile", "too few levels returned (" + (nd.length - 1) + " of " + PFL.length + ")", ""]] };
+  const lp = Math.log, lnZ = (p, key) => { for (let i = 0; i + 1 < nd.length; i++) if (p <= nd[i].P && p >= nd[i + 1].P) { const a = (lp(nd[i].P) - lp(p)) / (lp(nd[i].P) - lp(nd[i + 1].P)); return nd[i][key] + a * (nd[i + 1][key] - nd[i][key]); } return null; };
+  nd.forEach(n => { n.Tw = wetBulb(n.T, esat(n.Td), n.P); });
+  const crossZ = (key, thr) => { for (let i = 0; i + 1 < nd.length; i++) { const a = nd[i][key], b = nd[i + 1][key]; if (a > thr && b <= thr) return nd[i].Z + (a - thr) / (a - b) * (nd[i + 1].Z - nd[i].Z) - ht; } return null; };
+  const z0 = crossZ("T", 0), z10 = crossZ("T", -10), z20 = crossZ("T", -20), wbz = crossZ("Tw", 0);
+  // surface parcel: LCL, LFC, EL
+  const e0 = esat(x.Td), bo = bolton(x.T, x.Td, x.P, e0, mixr(e0, x.P)), PL = x.P * Math.pow(bo.TL / (x.T + 273.15), 1 / C.kappa), ZL = lnZ(PL, "Z"), lclA = ZL == null ? null : ZL - ht;
+  const pn = []; if (ZL != null && lnZ(PL, "T") != null) pn.push({ P: PL, Z: ZL, B: parcelT(x.T, x.Td, x.P, PL) - lnZ(PL, "T") });
+  nd.forEach(n => { if (n.P < PL) pn.push({ P: n.P, Z: n.Z, B: parcelT(x.T, x.Td, x.P, n.P) - n.T }); });   // B = parcel − environment, K
+  const inter = (A, Bn) => { const f = A.B / (A.B - Bn.B); return { P: Math.exp(lp(A.P) + f * (lp(Bn.P) - lp(A.P))), Z: A.Z + f * (Bn.Z - A.Z) }; };
+  let lfc = null, el = null, k0 = -1;
+  if (pn.length) { if (pn[0].B > 0) { lfc = { P: pn[0].P, Z: pn[0].Z }; k0 = 0; } else for (let i = 0; i + 1 < pn.length; i++) if (pn[i].B <= 0 && pn[i + 1].B > 0) { lfc = inter(pn[i], pn[i + 1]); k0 = i + 1; break; } }
+  if (lfc) for (let i = k0; i + 1 < pn.length; i++) if (pn[i].B > 0 && pn[i + 1].B <= 0) { el = inter(pn[i], pn[i + 1]); break; }
+  const topP = nd[nd.length - 1].P;
+  // DCAPE: parcel from the minimum theta-E level (850–500 hPa), saturated at its wet-bulb temperature, descends on the pseudo-adiabat to the surface
+  let dc = null, dcP = null; const cand = nd.filter(n => n.P <= 850 && n.P >= 500);
+  if (cand.length) { let m = null; cand.forEach(n => { const e = esat(n.Td); n.thE = bolton(n.T, n.Td, n.P, e, mixr(e, n.P)).thetaE; if (!m || n.thE < m.thE) m = n; });
+    const Tw = wetBulb(m.T, esat(m.Td), m.P), ew = esat(Tw), thw = bolton(Tw, Tw, m.P, ew, mixr(ew, m.P)).thetaE, path = nd.filter(n => n.P >= m.P); let sum = 0;
+    for (let i = 0; i + 1 < path.length; i++) { const a = path[i], b = path[i + 1]; sum += ((a.T - moistT(thw, a.P)) + (b.T - moistT(thw, b.P))) / 2 * (lp(a.P) - lp(b.P)); }
+    dc = Math.max(0, C.Rd * sum); dcP = m.P; }
+  // bulk shear from the surface (10 m wind) to 3 and 6 km above the site
+  const sv = steerVec(steerJ, t), lw = sv && sv.lw, wn = []; if (uv10) wn.push({ z: 10, u: uv10[0], v: uv10[1] });
+  nd.forEach(n => { if (n !== nd[0] && lw && lw[n.P]) wn.push({ z: n.Z - ht, u: lw[n.P][0], v: lw[n.P][1] }); });
+  const wAt = z => { for (let i = 0; i + 1 < wn.length; i++) if (z >= wn[i].z && z <= wn[i + 1].z) { const a = (z - wn[i].z) / (wn[i + 1].z - wn[i].z); return [wn[i].u + a * (wn[i + 1].u - wn[i].u), wn[i].v + a * (wn[i + 1].v - wn[i].v)]; } return null; };
+  const shr = z => { const a = uv10 ? wAt(z) : null; return a ? Math.hypot(a[0] - uv10[0], a[1] - uv10[1]) : null; };
+  const A = z => z == null ? null : z - ht, elTxt = lfc && !el ? "above " + topP + " hPa (parcel still buoyant at the top level)" : (el ? el.P : null);
+  const items = [
+    ["pf_src", "Levels used (surface + IFS 0.25° pressure levels)", nd.slice(1).map(n => n.P).join("/") + " hPa", ""],
+    ["pf_lcl_agl_m", "LCL height above the site (surface parcel)", lclA, "m", 0],
+    ["pf_lfc_hpa", "Level of free convection, surface parcel (approx.)", lfc ? lfc.P : null, "hPa", 0], ["pf_lfc_agl_m", "LFC height above the site", lfc ? A(lfc.Z) : null, "m", 0],
+    ["pf_el_hpa", "Equilibrium level (approx.)", elTxt, "hPa", 0], ["pf_el_agl_m", "EL height above the site", el ? A(el.Z) : null, "m", 0],
+    ["pf_fcd_m", "Free-convection depth, LFC to EL", lfc && el ? el.Z - lfc.Z : null, "m", 0],
+    ["pf_dcape", "DCAPE, downdraft from the minimum theta-E level (approx.)", dc, "J/kg", 0], ["pf_dcape_src_hpa", "DCAPE source level (minimum theta-E, 850–500 hPa)", dcP, "hPa", 0],
+    ["pf_dn_max_ms", "Downdraft speed upper bound √(2·DCAPE), gusts are lower", dc == null ? null : Math.sqrt(2 * dc), "m/s", 1],
+    ["pf_z0_agl_m", "0 °C level above the site (more levels than st_fzl_m)", z0, "m", 0], ["pf_z10_agl_m", "−10 °C level above the site", z10, "m", 0], ["pf_z20_agl_m", "−20 °C level above the site", z20, "m", 0],
+    ["pf_wbz_agl_m", "Wet-bulb-zero height above the site", wbz, "m", 0], ["pf_warm_depth_m", "Warm cloud depth, LCL to 0 °C (deep = efficient rain)", z0 != null && lclA != null ? z0 - lclA : null, "m", 0],
+    ["pf_shear_0_3km", "Bulk shear 10 m → 3 km above the site", shr(3000), "m/s", 1], ["pf_shear_0_6km", "Bulk shear 10 m → 6 km above the site", shr(6000), "m/s", 1]];
+  items.forEach(q => P_KEYS.add(q[0]));
+  return { items, lfc, el, dc, z0, wbz };
 }
 
 /* colours */
@@ -1663,6 +1729,37 @@ function polarMap(pts, key, siteVal, st, R, ttl, colr, unit, lo, hi, cen, em, ir
   return s + flush() + `</svg><div class="cap"><b>${ttl}</b><br>${lo}<span class="lg" style="background:linear-gradient(90deg,${colr(op ? op.g0 : key === "pr" ? 0.1 : 0)},${colr(op ? op.g1 : key === "pr" ? 10 : 3000)})"></span>${hi} ${unit} · centre = site${isoCap}${arrCap}${symCap}${ixl ? "<br>" + ixl.cap : ""}</div></div>`;
 }
 
+/* ---------- C80: IR support gate for model rain cells (arrival rows, ETA cone, P30 / P60) ---------- */
+const IRG = { cold: 240, warm: 270, rad: 7, floor: 0.1, hard: 0.5, maxAge: 2700, on: true };      // [heur] weight 1 at ≤ 240 K, 0.1 at ≥ 270 K; ≥ 0.5 (≈ ≤ 255 K) counts as supported in the arrival rows
+const irGateW = T => !isFinite(T) ? 1 : Math.max(IRG.floor, Math.min(1, (IRG.warm - T) / (IRG.warm - IRG.cold)));
+function irCellT(ir, sc, xKm, yKm) {      // coldest brightness temperature (K) within IRG.rad km of the point (centre + 8 points on the rim) in one scan; NaN outside the mosaic
+  const W = sc.cv.width, H = sc.cv.height, ctx = sc.cv.getContext("2d"); let tmin = NaN;
+  const sm = [[0, 0]]; for (let k = 0; k < 8; k++) sm.push([IRG.rad * Math.sin(k * Math.PI / 4), IRG.rad * Math.cos(k * Math.PI / 4)]);
+  for (const [dx, dy] of sm) {
+    const fx = ir.gx + (xKm + dx) / ir.kmpx - 0.5, fy = ir.gy - (yKm + dy) / ir.kmpx - 0.5, ix = Math.floor(fx), iy = Math.floor(fy);
+    if (!(ix >= 0 && iy >= 0 && ix + 1 < W && iy + 1 < H)) continue;
+    const d = ctx.getImageData(ix, iy, 2, 2).data, ax = fx - ix, ay = fy - iy;
+    const g = (1 - ax) * (1 - ay) * d[0] + ax * (1 - ay) * d[4] + (1 - ax) * ay * d[8] + ax * ay * d[12];
+    if (isFinite(g)) { const T = irT(g); if (isFinite(T) && !(T >= tmin)) tmin = T; }
+  }
+  return tmin;
+}
+function irGateCells(ir, cells, t, fieldC, st) {      // sets p.irT (coldest T near the cell, K) and p.irw (weight 0.1 … 1) on every cell; the cell is first moved from the centre of the hourly field to the scan time with the steering wind
+  const out = { used: false, n: cells.length, nSup: cells.length, why: null, age: null };
+  cells.forEach(p => { p.irT = NaN; p.irw = 1; });
+  if (!IRG.on) { out.why = "off"; return out; }
+  if (!ir || ir.err || !ir.scans || !isFinite(ir.gx) || !isFinite(ir.gy) || !ir.kmpx) { out.why = "no IR data"; return out; }
+  const sc = ir.scans.filter(q => q.cv && !q.partial && q.vt <= t + 60).sort((a, b) => a.vt - b.vt).pop();
+  if (!sc) { out.why = "no complete scan at or before the target time"; return out; }
+  out.age = (t - sc.vt) / 60;
+  if (t - sc.vt > IRG.maxAge) { out.why = "latest scan older than " + Math.round(IRG.maxAge / 60) + " min"; return out; }
+  const dtH = fieldC != null && st && st.spd >= 0.5 ? (sc.vt - fieldC) / 3600 : 0, mx = dtH * (st ? st.u : 0) * 3.6, my = dtH * (st ? st.v : 0) * 3.6;
+  try {
+    cells.forEach(p => { p.irT = irCellT(ir, sc, p.d * Math.sin(rad(p.b)) + mx, p.d * Math.cos(rad(p.b)) + my); p.irw = irGateW(p.irT); });
+  } catch (e) { cells.forEach(p => { p.irT = NaN; p.irw = 1; }); out.why = "error: " + e.message; return out; }
+  out.used = true; out.nSup = cells.filter(p => p.irw >= IRG.hard).length; return out;
+}
+
 /* ---------- neighbourhood analysis ---------- */
 function nbAnalyse(nbx, steerJ, fb, raw, lat, lon, t, siteCape, irv, irAll) {
   if (!nbx || !nbx.res) return null;
@@ -1696,10 +1793,15 @@ function nbAnalyse(nbx, steerJ, fb, raw, lat, lon, t, siteCape, irv, irAll) {
   const fieldC = (() => { const h = raw.hourly, br = h && bracket(h.time, t); if (!br) return null; const i = br.w === 0 ? br.i : br.i + 1; return h.time[i] != null ? h.time[i] - 1800 : null; })();
   const eC = fieldC == null ? 0 : (t - fieldC) / 3600;        // hours since the centre of the hourly field, about −0.5 … +0.5
   m.fieldAge = fieldC == null ? null : (t - fieldC) / 60; m.fieldC = fieldC; m.eC = eC;
+  /* C80: a model rain cell counts for the arrival rows and the ETA cone only as far as the latest IR scan shows a cold cloud top near it. Rain under warm or no cloud in the model is mostly a misplaced or mistimed field (24 Nov 2026 05:20–06:40 UTC: models 1.6–4.2 mm/h, IFS ensemble P(> 0.1 mm) 94–100 %, dry until about 08:15; 23 Nov 09:10 UTC: cell 8 km away with 295 K IR and clear sky). Warm-topped rain is not excluded entirely (weight floor 0.1). [heur] */
+  m.irg = irGateCells(irAll, act, t, fieldC, st);
+  const actS = act.filter(p => p.irw >= IRG.hard);
+  m.irgSfx = m.irg.used ? " · IR gate: " + m.irg.nSup + " of " + m.irg.n + " cell(s) have a cold top near them (scan " + Math.round(m.irg.age) + " min old); the others are weighted down" : "";
+  m.irgCap = m.irg.used ? " IR gate (C80): each cell is weighted by the coldest IR top within " + IRG.rad + " km of its position (1 at ≤ " + IRG.cold + " K, " + IRG.floor + " at ≥ " + IRG.warm + " K); " + m.irg.nSup + " of " + m.irg.n + " cell(s) count in the arrival rows." : (m.irg.why && act.length ? " IR gate (C80) not applied: " + m.irg.why + "." : "");
   const advect = U0 => {                                                  // straight-line advection of all active cells with motion vector U0 (m/s)
     if (!U0 || Math.hypot(U0[0], U0[1]) < 0.5) return null;
     const U = [U0[0] * 3.6, U0[1] * 3.6], uu = U[0] * U[0] + U[1] * U[1], hits = [];
-    act.forEach(p => { const r = [p.d * Math.sin(rad(p.b)), p.d * Math.cos(rad(p.b))], t00 = -(r[0] * U[0] + r[1] * U[1]) / uu, t0 = t00 - eC;   // t00: closest approach from the cell position in the hourly field (h) · t0: from the target time (C79)
+    actS.forEach(p => { const r = [p.d * Math.sin(rad(p.b)), p.d * Math.cos(rad(p.b))], t00 = -(r[0] * U[0] + r[1] * U[1]) / uu, t0 = t00 - eC;   // t00: closest approach from the cell position in the hourly field (h) · t0: from the target time (C79)
       if (t0 <= 0.05) return;                                             // closest point already passed (moving away or abeam): not an approach
       const dm = Math.hypot(r[0] + U[0] * t00, r[1] + U[1] * t00);
       if (t0 <= 6 && dm <= 20) { const ra = tv(p.o, "precipitation", t + 3600 * t0, "E"); hits.push({ p, t0, dm, ra, alive: ra == null || ra >= 0.5 }); } });
@@ -1707,7 +1809,7 @@ function nbAnalyse(nbx, steerJ, fb, raw, lat, lon, t, siteCape, irv, irAll) {
     hits.sort(hitSort); return { hits, bh: hits[0], nclose: hits.filter(h => h.dm <= 10).length };
   };
   const advTxt = r => (r.bh.dm <= 10 ? (r.bh.alive ? "on track" : "passes ≤ 10 km but fades before arrival") : "passes at the edge, not on track") + ": cell " + Math.round(r.bh.p.d) + " km " + compass(r.bh.p.b) + " now (" + r.bh.p.pr.toFixed(1) + " mm/h" + (r.bh.ra != null ? ", model at arrival " + r.bh.ra.toFixed(1) + " mm/h" : "") + "), closest pass " + Math.round(r.bh.dm) + " km in " + r.bh.t0.toFixed(1) + " h · " + r.hits.length + " cell(s) pass within 20 km, " + r.nclose + " within 10 km";
-  m.appr = !act.length ? "no cell with rain ≥ 0.5 mm/h" : !st ? "no wind data to advect" : st.spd < 0.5 ? "steering wind too weak to advect" : "no active cell passes within 20 km in 6 h";
+  m.appr = !act.length ? "no cell with rain ≥ 0.5 mm/h" : !actS.length ? "model rain cells exist (" + act.length + ") but none has a cold cloud top near it in the latest IR scan: not followed (C80 IR gate)" : !st ? "no wind data to advect" : st.spd < 0.5 ? "steering wind too weak to advect" : "no active cell passes within 20 km in 6 h";
   const ra = st ? advect([st.u, st.v]) : null;
   if (ra && ra.bh) { m.hits = ra.hits; m.eta = ra.bh.t0; m.dmin = ra.bh.dm; m.eta_pt = ra.bh.p; m.nclose = ra.nclose; m.appr = advTxt(ra); }
   /* how far a straight-line steering estimate can be trusted: weak flow, strong shear or levels disagreeing in direction */
@@ -1716,6 +1818,7 @@ function nbAnalyse(nbx, steerJ, fb, raw, lat, lon, t, siteCape, irv, irAll) {
     else { if (st.spd < 3) qual.push("weak flow (< 3 m/s)"); if (st.shear != null && st.shear >= 10) qual.push("strong shear 850→500 hPa"); if (st.spread != null && st.spread >= 60) qual.push("levels disagree in direction"); } }
   m.qual = qual;
   if (qual.length && st && st.spd >= 0.5 && act.length) m.appr += " · low confidence: " + qual.join(", ");
+  if (m.irg.used && actS.length && actS.length < act.length) m.appr += " · IR gate: " + (act.length - actS.length) + " of " + act.length + " cell(s) ignored (no cold top near them)";
   /* area-weighted cover, rain centroid and the one-hour shift of the rain pattern (the scan rings are denser near the site, so every cell is weighted by the area it represents: ring annulus area divided by the distinct cells kept in that ring) */
   const rr = [R / 4, R / 2, R], bnd = [rr[0] / 2, (rr[0] + rr[1]) / 2, (rr[1] + rr[2]) / 2, rr[2] + (rr[2] - rr[1]) / 2];
   const nRing = [0, 0, 0, 0]; pts.forEach(p => nRing[p.ri]++);          // C18: distinct cells kept per ring (duplicates were dropped above), so the weight is the annulus area over the cells actually there, not over 8
@@ -1732,7 +1835,7 @@ function nbAnalyse(nbx, steerJ, fb, raw, lat, lon, t, siteCape, irv, irAll) {
   const mkVec = (u, v) => ({ u, v, spd: Math.hypot(u, v), to: (deg(Math.atan2(u, v)) + 360) % 360 });
   m.emp = c1 && c0 && c1.n >= 3 && c0.n >= 3 ? mkVec((c1.x - c0.x) / 3.6, (c1.y - c0.y) / 3.6) : null;   // km per hour → m/s; centroid of hourly sums one hour apart
   m.cor = st && st.lv && st.lv[850] ? mkVec(st.u - st.lv[850][0], st.v - st.lv[850][1]) : null;           // Corfidi upshear (propagation) vector: V_cloud-layer − V_850
-  const altLine = (vec, minSpd) => !act.length ? "no cell with rain ≥ 0.5 mm/h" : !vec ? "vector unavailable" : vec.spd < minSpd ? "vector too small to advect (" + vec.spd.toFixed(1) + " m/s)" :
+  const altLine = (vec, minSpd) => !act.length ? "no cell with rain ≥ 0.5 mm/h" : !actS.length ? "no IR-supported cell (C80 IR gate)" : !vec ? "vector unavailable" : vec.spd < minSpd ? "vector too small to advect (" + vec.spd.toFixed(1) + " m/s)" :
     (r => r && r.bh ? advTxt(r) : "no active cell passes within 20 km in 6 h")(advect([vec.u, vec.v]));
   m.appr_emp = altLine(m.emp, 1); m.appr_cor = altLine(m.cor, 1);
   m.irm = irv && !irv.err ? mkVec(irv.u, irv.v) : null; m.appr_ir = m.irm ? altLine(m.irm, 1) : (irv && irv.err ? "IR motion unavailable: " + irv.err : "IR motion not computed");
@@ -1766,7 +1869,7 @@ function nbAnalyse(nbx, steerJ, fb, raw, lat, lon, t, siteCape, irv, irAll) {
     const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
     const first = (u, v) => { const U = [u * 3.6, v * 3.6], uu = U[0] * U[0] + U[1] * U[1]; if (Math.sqrt(uu) < 1.8) return null; let best = null;
       act.forEach(p => { const r = [p.d * Math.sin(rad(p.b)), p.d * Math.cos(rad(p.b))], t00 = -(r[0] * U[0] + r[1] * U[1]) / uu, t0 = t00 - eC; if (t0 <= 0.05 || t0 > 3) return;
-        if (Math.hypot(r[0] + U[0] * t00, r[1] + U[1] * t00) > 10) return; const ra = tv(p.o, "precipitation", t + 3600 * t0, "E"); if (ra != null && ra < 0.5) return; if (best == null || t0 < best) best = t0; });
+        if (Math.hypot(r[0] + U[0] * t00, r[1] + U[1] * t00) > 10) return; const ra = tv(p.o, "precipitation", t + 3600 * t0, "E"); if (ra != null && ra < 0.5) return; if (p.irw < 1 && rnd() >= p.irw) return; if (best == null || t0 < best) best = t0; });
       return best; };
     const arr = []; base.forEach(b => { const sg = Math.max(1, 0.25 * Math.hypot(b.u, b.v)); for (let q = 0; q < 300; q++) arr.push(first(b.u + sg * gauss(), b.v + sg * gauss())); });
     const hit = arr.filter(v => v != null).sort((a, b) => a - b), n = arr.length, pc = x => hit.length ? hit[Math.min(hit.length - 1, Math.floor(x * hit.length))] : null;
@@ -1781,7 +1884,7 @@ function nbAnalyse(nbx, steerJ, fb, raw, lat, lon, t, siteCape, irv, irAll) {
     const gl = [0.5, 1].map(h => `<line x1="${X(h)}" y1="4" x2="${X(h)}" y2="26" style="stroke:var(--line2);stroke-dasharray:2 2"/>`).join("");
     return `<div class="cap"><b>Rain arrival ≤ 10 km</b> · within 30 min <b>${c.p30.toFixed(0)} %</b> · within 60 min <b>${c.p60.toFixed(0)} %</b> · within 3 h ${c.p3.toFixed(0)} %${m.site_rain ? " (it already rains at the site: this is more rain)" : ""}</div>`
       + `<svg viewBox="0 0 300 44" width="100%" style="max-width:420px;display:block" role="img" aria-label="ETA cone, minutes from the target time">${gl}${bar}<line x1="${X(0)}" y1="26" x2="${X(3)}" y2="26" style="stroke:var(--line2)"/>${tk}</svg>`
-      + `<div class="cap">Bar = P10–P90 of the arrival time, line = median, minutes from the target time, among members that bring rain ≤ 10 km within 3 h. ${c.n} members from ${c.names.join(", ")}: each vector is perturbed by max(1 m/s, 25 %) per component, so the disagreement between methods widens the cone. These are shares of members, not calibrated probabilities; the methods use the same IFS fields, and only cells already raining ≥ 0.5 mm/h are advected, so new development is not counted.${qual.length ? " Steering reliability is low (" + esc(qual.join(", ")) + ")." : ""}</div>`; })();
+      + `<div class="cap">Bar = P10–P90 of the arrival time, line = median, minutes from the target time, among members that bring rain ≤ 10 km within 3 h. ${c.n} members from ${c.names.join(", ")}: each vector is perturbed by max(1 m/s, 25 %) per component, so the disagreement between methods widens the cone. These are shares of members, not calibrated probabilities; the methods use the same IFS fields, and only cells already raining ≥ 0.5 mm/h are advected, so new development is not counted.${esc(m.irgCap || "")}${qual.length ? " Steering reliability is low (" + esc(qual.join(", ")) + ")." : ""}</div>`; })();
   const div = ri => { const a = pts.filter(p => p.ri === ri && p.main && p.u != null); if (a.length < 6) return null;
     const rb = me(a.map(p => p.d)) * 1000; return 2 / (a.length * rb) * a.reduce((s, p) => s + p.u * Math.sin(rad(p.b)) + p.v * Math.cos(rad(p.b)), 0) * 1e5; };
   m.div = [1, 2, 3].map(div);
@@ -1810,7 +1913,7 @@ function nbAnalyse(nbx, steerJ, fb, raw, lat, lon, t, siteCape, irv, irAll) {
     polarMap(pts, "tc", sTc, st, R, "Total column water vapour", colW, "kg/m²", wlo.toFixed(0), whi.toFixed(0), null, null, null, { dec: 1, g0: wlo, g1: whi }) + `</div>` +
     `<div class="cap">T2m is reduced to sea level at 6.5 K/km so terrain does not dominate (the tooltip shows the reduced value). The change map covers the same hour as the rain map; blue = cooling, + = rain centroid. Cooling in rain cells beyond the dry cells is a cold-pool (outflow) indicator, see the flag; IFS 9 km parameterises convection, so real outflow boundaries are not resolved. ${m.cp ? "Rain cells " + m.cp.nr + ": mean " + (m.cp.dr >= 0 ? "+" : "") + m.cp.dr.toFixed(1) + " K; dry cells " + m.cp.nd + ": median " + (m.cp.dd >= 0 ? "+" : "") + m.cp.dd.toFixed(1) + " K." : "Too few rain or dry cells for the cold-pool comparison."}</div></details>`;
   const maps = `<div class="maps">` + polarMap(pts, "cape", siteCape, st, R, "CAPE now", colCape, "J/kg", "0", "3000") +
-    polarMap(pts, "pr", tv(site, "precipitation", t, "E"), st, R, "Rain, preceding hour", colRain, "mm/h", "0.1", "10", m.cen, m.emp, m.irm ? { to: m.irm.to, spd: m.irm.spd, txt: m.irLv && m.irLv.ok ? (m.irHigh ? "high cloud, " : "") + m.irLv.best.L + " hPa" : "" } : null, null, irAll ? irLayerFor(irAll, lat, lon) : null, { hits: m.hits || [], act: m.actAll || [], eC: m.eC || 0, cTxt: m.fieldC != null ? irHm(m.fieldC) : null }) + `</div>`;
+    polarMap(pts, "pr", tv(site, "precipitation", t, "E"), st, R, "Rain, preceding hour", colRain, "mm/h", "0.1", "10", m.cen, m.emp, m.irm ? { to: m.irm.to, spd: m.irm.spd, txt: m.irLv && m.irLv.ok ? (m.irHigh ? "high cloud, " : "") + m.irLv.best.L + " hPa" : "" } : null, null, irAll ? irLayerFor(irAll, lat, lon) : null, { hits: m.hits || [], act: (m.actAll || []).filter(p => p.irw == null || p.irw >= IRG.hard), eC: m.eC || 0, cTxt: m.fieldC != null ? irHm(m.fieldC) : null }) + `</div>`;
   const firstK = (ri, k0) => { let any = false; for (let k = k0 || 0; k <= 24; k++) { const v = cellPr(ri, k); if (v == null) continue; any = true; if (v >= 0.5) return k; } return any ? null : undefined; };   // hours, null = none in 24 h, undefined = no data
   const kTxt = k => k === undefined ? null : k === null ? "none within 24 h" : k === 0 ? "now" : "+" + k + " h", firstHr = ri => kTxt(firstK(ri));
   m.fc = { site: firstK(0), r1: firstK(1), r2: firstK(2), r3: firstK(3), r1n: firstK(1, 1) };   // r1n: first hour from +1 h on
@@ -1881,7 +1984,10 @@ function nbAnalyse(nbx, steerJ, fb, raw, lat, lon, t, siteCape, irv, irAll) {
     ["nb_eta_agree", "Methods bringing rain within 10 km in ≤ 3 h", eAll.length ? eYes.length + " of " + eAll.length : null, "", 0],
     ["nb_p30", "Rain ≥ 0.5 mm/h passing within 10 km in ≤ 30 min: share of perturbed advection members (heuristic, not a calibrated probability)", m.cone && m.cone.p30 != null ? m.cone.p30 : null, "%", 0],
     ["nb_p60", "Rain ≥ 0.5 mm/h passing within 10 km in ≤ 60 min: share of perturbed advection members (heuristic, not a calibrated probability)", m.cone && m.cone.p60 != null ? m.cone.p60 : null, "%", 0],
-    ["nb_eta_cone", "ETA cone of those members (pass ≤ 10 km within 3 h; minutes from the target time)", coneTxt(m.cone), "", 0],
+    ["nb_irg_n", "IR gate (C80): model rain cells ≥ 0.5 mm/h with a cold top near them (weight ≥ 0.5, about ≤ 255 K within 7 km), of all such cells", m.irg && m.irg.used ? m.irg.nSup + " of " + m.irg.n : null, "", 0],
+    ["nb_irg_state", "IR gate state (scan age in min, or why it was not applied)", m.irg ? (m.irg.used ? "on, scan " + Math.round(m.irg.age) + " min old" : m.irg.why) : null, "", 0],
+    ["nb_irg_near_T", "Coldest IR top within 7 km of the nearest model rain cell (K)", m.near && isFinite(m.near.irT) ? m.near.irT : null, "K", 1],
+    ["nb_eta_cone", "ETA cone of those members (pass ≤ 10 km within 3 h; minutes from the target time)", (coneTxt(m.cone) != null ? coneTxt(m.cone) + (m.irgSfx || "") : null), "", 0],
     ["nb_div_r1", "10 m wind divergence, ring " + Math.round(R / 4) + " km (negative = convergence)", m.div[0], "10⁻⁵ s⁻¹", 1],
     ["nb_div_r2", "10 m wind divergence, ring " + Math.round(R / 2) + " km", m.div[1], "10⁻⁵ s⁻¹", 1],
     ["nb_div_r3", "10 m wind divergence, ring " + Math.round(R) + " km", m.div[2], "10⁻⁵ s⁻¹", 1],
@@ -2128,6 +2234,7 @@ function compute(raw, lat, lon, ht, t, sat, mm, ext) {
        ["pattern shift < 1.5 m/s", mm.emp ? mm.emp.spd < 1.5 : null], ["steering wind < 5 m/s", mm.steer ? mm.spd < 5 : null]],
       [mm.near != null, "no cell with rain ≥ 0.5 mm/h in the scan", true])); }
   let stabA = null; try { stabA = stabAnalyse(ext.steerJ, x, t, uv10); } catch (e) { xnote.push("Stability indices: " + e.message); }
+  let profA = null; try { profA = profAnalyse(ext.steerJ, x, t, uv10, ht); } catch (e) { xnote.push("Vertical profile: " + e.message); }
   const mct = modelCapeTable(all, blk, inCell ? CLIM.cape[blk] : null, loadMM(raw.latitude, raw.longitude));
   const nbGroups = [];
   if (nbA) nbGroups.push(["Neighbourhood scan and upwind · IFS 9 km, 4 rings, 68 sample points (R = " + SCAN_R_KM + " km)", nbA.items, nbA.html]);
@@ -2135,6 +2242,7 @@ function compute(raw, lat, lon, ht, t, sat, mm, ext) {
   return [
     ["Request / grid", [
       ["time_utc", "Target time (UTC)", iso(t), ""],
+      ["app_ver", "Page version", "C80", ""],
       ["bracket_lo", "Bracketing hours (UTC)", iso(T[i]) + " → " + iso(T[i + 1]), ""],
       ["weight", "Interpolation weight w", w, "", 3],
       ["lat_req", "Latitude requested", lat, "°", 6], ["lon_req", "Longitude requested", lon, "°", 6],
@@ -2170,6 +2278,7 @@ function compute(raw, lat, lon, ht, t, sat, mm, ext) {
     ["Thunderstorm-DAY probability · PW logistic model (Sagita & Takemi 2025, Table 2)", pday],
     ["Convective physics (ECMWF TM 852 · Romps et al.)", phys],
     ...(stabA ? [["Stability indices · IFS 0.25° pressure levels (850/700/500 hPa)", stabA.items]] : []),
+    ...(profA ? [["Vertical profile · LFC/EL, DCAPE, shear, cloud levels (IFS 0.25°, 925–200 hPa)", profA.items]] : []),
     ["Local percentile (IFS 9 km archive, one grid cell; relative position, not a probability)", clim],
     ...nbGroups,
     ["Additional IFS HRES variables (convection, boundary layer, soil)", extra],
@@ -2349,10 +2458,14 @@ function satSky(ir, row, ccI) {
   const ts = typeof row.surface_temperature === "number" ? row.surface_temperature + 273.15 : typeof row.T_c === "number" ? row.T_c + 276.15 : null; if (ts == null) return null;
   const Tcl = ts - 12, frac = Tk => { const g = Math.ceil(255 * Math.pow(Math.max(0, (IR_CAL.Thot - Tk) / (IR_CAL.Thot - IR_CAL.Tcold)), IR_CAL.gamma)); let q = 0; for (let i = Math.min(255, g); i < 256; i++) q += L.hw[i]; return 100 * q / L.n; };
   const fAll = frac(Tcl), fCold = frac(273.15), fIce = frac(253.15), Ts = row.x_ir_Tsite, siteIce = typeof Ts === "number" && Ts <= 253.15;
-  const unconf = fAll - fCold > 40 && ccI != null && ccI < 40, cs = unconf ? fCold + 0.5 * (fAll - fCold) : fAll;
+  const unconf = fAll - fCold > 40 && ccI != null && ccI < 40, cs0 = unconf ? fCold + 0.5 * (fAll - fCold) : fAll;
+  /* C80: B03 veto. The IR mask compares the window with the model skin temperature − 12 K; when the IFS skin temperature is too warm (24 Nov 2026 02:44 UTC: 39.6 °C, site pixel 298.7 K) warm ground reads as cloud, 100 % while the sky was logged clear. In daylight the B03 albedo of the window tells the two apart: a window mean < 0.15 with the 95th percentile < 0.20 is not cloudy (clear cases logged: mean 0.04–0.13; partly cloudy 0.12–0.23; overcast 0.20–0.34). Applied only when the IR mask says ≥ 80 %, there is no ice top at the site, ≤ 10 % of the window is colder than 0 °C and B03 exists; the cloud share is then limited to the albedo estimate (alb − 0.04) / 0.26. [heur, one labelled case] */
+  const alb = row.x_vis_alb_mean, albP = row.x_vis_alb_p95;
+  const visVeto = typeof alb === "number" && typeof albP === "number" && cs0 >= 80 && alb < 0.15 && albP < 0.20 && !siteIce && typeof Ts === "number" && Ts > 253.15 && fCold < 10;
+  const cs = visVeto ? Math.min(cs0, 100 * Math.max(0, Math.min(1, (alb - 0.04) / 0.26))) : cs0;
   let cc = Math.max(cs, typeof row.cl_pct === "number" ? row.cl_pct : 0); if (siteIce) cc = Math.max(cc, 90);
   const top = typeof Ts !== "number" ? "n/a" : Ts <= 235.15 ? "deep cold top" : Ts <= 253.15 ? "ice cloud" : Ts <= 273.15 ? "mid-level cloud" : Ts < Tcl ? "low or thin cloud" : "no cloud signal";
-  return { cc: Math.min(100, cc), cs, fAll, fCold, fIce, Tcl, age, unconf, siteIce, top };
+  return { cc: Math.min(100, cc), cs, cs0, visVeto, fAll, fCold, fIce, Tcl, age, unconf, siteIce, top };
 }
 function nowIcon(k, night, nd, heavy, sunny, trace, past, poss) {
   const sun = night ? `<path d="M24 8a13 13 0 1 0 13 19A15 15 0 0 1 24 8z" fill="#c9d3df"/>` : `<circle cx="22" cy="22" r="8" fill="var(--warn)"/>` + NOWD(0, 12, 16);
@@ -2519,8 +2632,8 @@ function nowCard(raw, t, lat, lon, row, ir) {
   row.now_thunder_prevhour = prevDemoted ? 1 : 0;
   const mods = Object.keys(row).filter(q => q.startsWith("x_pr_")).map(q => q.slice(5).replace("_seamless", "").replace("ecmwf_", "").replace("ukmo_global_deterministic_10km", "ukmo").replace("aifs025_single", "aifs").toUpperCase() + " " + f1(row[q])).join(" · ");
   const live = Math.abs(t - Date.now() / 1000) <= 1800;
-  row.now_kind = k; row.now_driz_poss = drizPoss ? 1 : 0; row.now_wc_j = cj; row.now_wc_k0 = cn; row.now_class = lab; row.now_thunder_inferred = thrInf ? 1 : 0; row.now_thunder_possible = thrPoss ? 1 : 0; row.now_ir_box_peak30 = bxPeak == null ? null : +bxPeak.toFixed(1); row.now_ir_box_drop_pct = bxDrop == null ? null : +bxDrop.toFixed(1); row.now_thunder_demoted = thrInfRaw && !thrInf ? 1 : 0; row.now_precip_mm = P; row.now_precip_interp_mmh = PnI == null ? null : +PnI.toFixed(2); row.now_precip_cons_mmh = Pn == null ? null : +Pn.toFixed(2); row.now_models_wet = nWet; row.now_models_n = prAll.length; row.now_models_med_mm = prMed == null ? null : +prMed.toFixed(2); row.now_hour_elapsed_pct = Math.round(elap * 100); row.now_precip_trace = trace ? 1 : 0; row.now_precip_light = light ? 1 : 0;
-  row.now_sky_pct = cc == null ? null : +cc.toFixed(0); row.now_sky_src = sky ? "satellite" : "ifs"; row.now_sky_sat_pct = sky ? +sky.cs.toFixed(0) : null; row.now_sky_cold_pct = sky ? +sky.fCold.toFixed(0) : null; row.now_sky_ice_pct = sky ? +sky.fIce.toFixed(0) : null; row.now_sky_ifs_pct = ccI == null ? null : +ccI.toFixed(0); row.now_sky_unconf = sky && sky.unconf ? 1 : 0;
+  row.now_kind = k; row.now_driz_poss = drizPoss ? 1 : 0; row.now_wc_j = cj; row.now_wc_k0 = cn; row.now_class = lab; row.now_thunder_inferred = thrInf ? 1 : 0; row.now_thunder_possible = thrPoss ? 1 : 0; row.now_ir_box_peak30 = bxPeak == null ? null : +bxPeak.toFixed(1); row.now_ir_box_drop_pct = bxDrop == null ? null : +bxDrop.toFixed(1); row.now_thunder_demoted = thrInfRaw && !thrInf ? 1 : 0; row.now_precip_mm = P; row.now_precip_interp_mmh = PnI == null ? null : +PnI.toFixed(2); row.now_precip_cons_mmh = Pn == null ? null : +Pn.toFixed(2); row.now_models_wet = nWet; row.now_models_n = prAll.length; { const v6 = (P == null ? [] : [P]).concat(Object.keys(row).filter(q => /^x_pr_(gfs_seamless|icon_seamless|jma_seamless|ukmo_global_deterministic_10km|ecmwf_aifs025_single)$/.test(q) && typeof row[q] === "number").map(q => row[q])); row.now_models6_wet = v6.filter(v => v >= 0.5).length; row.now_models6_n = v6.length; } row.now_models_med_mm = prMed == null ? null : +prMed.toFixed(2); row.now_hour_elapsed_pct = Math.round(elap * 100); row.now_precip_trace = trace ? 1 : 0; row.now_precip_light = light ? 1 : 0;
+  row.now_sky_pct = cc == null ? null : +cc.toFixed(0); row.now_sky_src = sky ? "satellite" : "ifs"; row.now_sky_sat_pct = sky ? +sky.cs.toFixed(0) : null; row.now_sky_ir_raw_pct = sky ? +sky.cs0.toFixed(0) : null; row.now_sky_vis_veto = sky ? (sky.visVeto ? 1 : 0) : null; row.now_sky_cold_pct = sky ? +sky.fCold.toFixed(0) : null; row.now_sky_ice_pct = sky ? +sky.fIce.toFixed(0) : null; row.now_sky_ifs_pct = ccI == null ? null : +ccI.toFixed(0); row.now_sky_unconf = sky && sky.unconf ? 1 : 0;
   row.now_rain_score = +mPts.toFixed(2); row.now_multi = multi ? 1 : 0;
   row.now_convective = convective ? 1 : 0; row.now_thunder_distant = thrPossFar ? 1 : 0; row.now_rate_scale = +rateScale.toFixed(2); row.now_rate_hi_mmh = rangeOn ? +rHi.toFixed(2) : null; row.now_rate_hi_basis = rangeOn ? [hiNb != null ? "nb" : null, hiIr != null ? "ir" : null].filter(Boolean).join("+") : null; row.now_ir_age_adj_k = +ageAdj.toFixed(1); row.now_obs_thunder_hold = obsTh == null ? null : obsTh; row.now_site_demoted = nearOnly ? 1 : 0; row.now_site_ir_k = typeof eS === "number" ? +eS.toFixed(1) : null;
   const line = (a, b) => `<span class="sm" style="margin-top:3px">${a} ${b}</span>`;
@@ -3056,7 +3169,7 @@ function render(groups) {
 const TAB_DEF = [
   ["ov", "Overview", /^(Weather (now|at the selected)|Interpretation|IFS 9 km hourly extremes|Interpretive flags)/],
   ["sf", "Surface", /^(Request \/ grid|At API elevation|At target height|Derived|Wind \/ cloud)/],
-  ["cv", "Convection", /^(Thunderstorm-DAY|Convective physics|Stability indices|Local percentile|Additional IFS|Ensemble|Model agreement)/],
+  ["cv", "Convection", /^(Thunderstorm-DAY|Convective physics|Stability indices|Vertical profile|Local percentile|Additional IFS|Ensemble|Model agreement)/],
   ["sa", "Satellite", /^(Satellite IR|Cross-check|IR history)/],
   ["nb", "Surroundings", /^(Neighbourhood scan|Terrain in the scan)/],
   ["ch", "Charts", /^(Charts|Event timeline)/]
@@ -3351,11 +3464,12 @@ async function run() {
 }
 function downloadCsv() {
   if (!log.length) { $("status").textContent = "No data yet"; return; }
-  const rows = log.map(r => Object.assign({}, r, obsJoin(r)));   // C29: observations joined at export
+  const rows0 = log.map(r => Object.assign({}, r, obsJoin(r), metarJoin(r))).sort((a, b) => String(a.time_utc).localeCompare(String(b.time_utc)));   // C29: observations joined at export · C80: rows in time order, identical rows dropped
+  const seenR = new Set(), rows = rows0.filter(r => { const k = JSON.stringify(r); if (seenR.has(k)) return false; seenR.add(k); return true; });
   const keys = [...new Set(rows.flatMap(r => Object.keys(r)))];   // union: pday_<date> columns differ between days
   const esc = v => v == null ? "" : /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
   const txt = [keys.join(",")].concat(rows.map(r => keys.map(k => esc(r[k])).join(","))).join("\n");
-  saveText(txt, "ifs_point_log.csv");
+  saveText(txt, "ifs_point_log_" + (String(rows[rows.length - 1].time_utc || "").replace(/[-:]/g, "").replace("T", "_").replace("Z", "") || "export") + "Z.csv");   // C80: name from the last row time in UTC
   const nm = rows.filter(r => r.obs_n_3h > 0).length;
   $("status").textContent = "CSV: " + rows.length + " rows, " + nm + " with observations within ±3 h" + (nm ? "" : " (blank obs_* = not recorded, not dry)");
 }
@@ -3833,7 +3947,139 @@ async function imergRun(lat, lon, t, row) {
     Object.assign(row, { imerg_status: matched ? "matched" : "latest_available", imerg_period_utc: new Date(a.ms).toISOString().slice(0, 16) + "Z", imerg_lag_min: lagMin, imerg_site_mmh: a.site == null ? null : +a.site.toFixed(2), imerg_max20_mmh: +a.max20.toFixed(2), imerg_mean20_mmh: +a.mean20.toFixed(3), imerg_wet20_pct: +a.wet20.toFixed(1), imerg_max28_mmh: +a.max28.toFixed(2), imerg_wet28_pct: +a.wet28.toFixed(1) });
   } catch (e) { row.imerg_status = "error: " + e.message; put(rr("IMERG", "failed: " + e.message)); }
 }
-$("go").onclick = run;
+
+/* ---------- C81: automatic verification of logged rows against IMERG (30 min) ---------- */
+// Truth = IMERG 20 km-circle max rate, mean of the two 30-min periods centred on the target time; wet = >= 1 mm/h. IMERG is a satellite estimate, not a gauge: scores measure agreement with it.
+const VERC = new Map(), VER = { th: 1, minAgeH: 2 };
+async function verStat(lat, lon, ms) {
+  const key = lat.toFixed(3) + "|" + lon.toFixed(3) + "|" + ms; if (VERC.has(key)) return VERC.get(key);
+  const deg = 9, tw = 512, X = (lon + 180) / deg, Y = (90 - lat) / deg, col = Math.floor(X), rw = Math.floor(Y), px = Math.floor((X - col) * tw), py = Math.floor((Y - rw) * tw), R = 20 / (deg / tw * 111.32);
+  const im = await imLoad(IM_BASE + new Date(ms).toISOString().replace(".000Z", "Z") + "/2km/5/" + rw + "/" + col + ".png"); if (!im) return null;   // no tile = not published yet, never read as dry
+  const cm = await imCmap(), c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; const g = c.getContext("2d"); g.drawImage(im, 0, 0);
+  const r = Math.ceil(R), x0 = Math.max(0, px - r), y0 = Math.max(0, py - r), x1 = Math.min(c.width - 1, px + r), y1 = Math.min(c.height - 1, py + r), W = x1 - x0 + 1, d = g.getImageData(x0, y0, W, y1 - y0 + 1).data;
+  let mx = 0, site = 0;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    if ((x - px) ** 2 + (y - py) ** 2 > R * R) continue; const k = ((y - y0) * W + (x - x0)) * 4; if (d[k + 3] === 0) continue;
+    const v = cm[d[k] + "," + d[k + 1] + "," + d[k + 2]]; if (v == null) continue; if (v > mx) mx = v; if (x === px && y === py) site = v;
+  }
+  const o = { max20: mx, site }; VERC.set(key, o); return o;
+}
+async function verifyRun() {
+  const box = $("verifybox"), st = $("status"), f = (v, n) => v == null || !isFinite(v) ? "–" : (+v).toFixed(n ?? 1);
+  const seen = new Map(); log.forEach(r => { const t = Date.parse(r.time_utc); if (isFinite(t) && isFinite(r.lat_req) && isFinite(r.lon_req)) seen.set(r.time_utc + "|" + r.lat_req + "|" + r.lon_req, r); });
+  const rows = [...seen.values()].sort((a, b) => Date.parse(a.time_utc) - Date.parse(b.time_utc));
+  if (!rows.length) { st.textContent = "Nothing to verify: run Fetch at a past target time first"; return; }
+  st.textContent = "Checking IMERG for " + rows.length + " logged rows…";
+  const out = []; let waiting = 0;
+  for (const r of rows) {
+    const t = Date.parse(r.time_utc);
+    if (Date.now() - t < VER.minAgeH * 36e5) { waiting++; continue; }
+    const s0 = Math.floor(t / 1800e3) * 1800e3;
+    try {
+      const A = await verStat(+r.lat_req, +r.lon_req, s0 - 1800e3), B = await verStat(+r.lat_req, +r.lon_req, s0);
+      if (!A || !B) { waiting++; continue; }
+      const tr = (A.max20 + B.max20) / 2, ob = obsJoin(r);
+      out.push({ t, tr, wet: tr >= VER.th ? 1 : 0, ifs: r.precip_mm, cons: r.now_precip_cons_mmh, ens: r.ens_p1, obs: ob.obs_rain, met: metarJoin(r) });
+    } catch (e) { xnote.push("Verify: " + e.message); }
+  }
+  const n = out.length, num = v => typeof v === "number" && isFinite(v);
+  const det = (k, lab) => { const a = out.filter(o => num(o[k])); if (!a.length) return null; let H = 0, M = 0, F = 0, N = 0;
+    a.forEach(o => { const p = o[k] >= VER.th; if (p && o.wet) H++; else if (!p && o.wet) M++; else if (p) F++; else N++; });
+    return `<tr><th class="mn">${lab}</th><td>${a.length}</td><td>${H}/${M}/${F}/${N}</td><td>${H + M ? f(100 * H / (H + M), 0) + "%" : "–"}</td><td>${H + F ? f(100 * F / (H + F), 0) + "%" : "–"}</td><td>${H + M + F ? f(H / (H + M + F), 2) : "–"}</td></tr>`; };
+  const ea = out.filter(o => num(o.ens)), base = n ? out.reduce((s2, o) => s2 + o.wet, 0) / n : null;
+  const bs = ea.length ? ea.reduce((s2, o) => s2 + (o.ens / 100 - o.wet) ** 2, 0) / ea.length : null, bb = ea.length ? (() => { const b = ea.reduce((s2, o) => s2 + o.wet, 0) / ea.length; return b * (1 - b); })() : null;
+  const oa = out.filter(o => o.obs != null), agree = oa.length ? oa.filter(o => o.obs === o.wet).length : null;
+  let h = `<section class="card wide"><h4><span>Verification vs IMERG<small>C81 · ${n} rows scored${waiting ? " · " + waiting + " not yet available" : ""}</small></span></h4>`;
+  if (!n) h += `<span class="sm">IMERG reaches this page about 0.5–1 h after each 30-min period, so only target times older than ${VER.minAgeH} h can be scored. Keep fetching rows and press Verify a little later (rows live in this page session: export the CSV before closing).</span>`;
+  else {
+    h += `<div class="scroll"><table class="agr"><tr><th class="mn">forecast (wet ≥ ${VER.th} mm/h)</th><th>n</th><th>H/M/FA/CN</th><th>POD</th><th>FAR</th><th>CSI</th></tr>${det("ifs", "IFS rain")||""}${det("cons", "model consensus")||""}</table></div>`;
+    if (bs != null) h += `<div class="r"><span class="k">Ensemble P(rain ≥ 1 mm/h): Brier score</span><span class="v">${f(bs, 3)} vs ${f(bb, 3)} for a constant forecast · skill ${bb > 0 ? f(1 - bs / bb, 2) : "–"} (n ${ea.length})</span></div>`;
+    const ma = out.filter(o => o.met && o.met.metar_t != null); if (ma.length) h += `<div class="r"><span class="k">WARR METAR rain/TS agrees with IMERG (airport ~${f(ma[0].met.metar_dist_km, 0)} km away)</span><span class="v">${ma.filter(o => (o.met.metar_rain || o.met.metar_ts ? 1 : 0) === o.wet).length} of ${ma.length}</span></div>`;
+    h += `<div class="r"><span class="k">IMERG wet share of scored rows</span><span class="v">${f(100 * base, 0)} %</span></div>`;
+    if (agree != null) h += `<div class="r"><span class="k">Your manual rain/dry entries agree with IMERG</span><span class="v">${agree} of ${oa.length}</span></div>`;
+    h += `<div class="scroll"><table class="agr"><tr><th class="mn">target UTC</th><th>IMERG</th><th>IFS</th><th>cons.</th><th>ens %</th><th>obs</th><th>WARR</th></tr>${out.slice(-12).reverse().map(o => `<tr><th class="mn">${new Date(o.t).toISOString().slice(5, 16).replace("T", " ")}</th><td class="${o.wet ? "a2" : "a0"}">${f(o.tr, 1)}</td><td>${f(o.ifs, 1)}</td><td>${f(o.cons, 1)}</td><td>${f(o.ens, 0)}</td><td>${o.obs == null ? "–" : o.obs ? "rain" : "dry"}</td><td>${!o.met || o.met.metar_t == null ? "–" : o.met.metar_ts ? "TS" : o.met.metar_rain ? "rain" : "dry"}</td></tr>`).join("")}</table></div>`;
+    h += `<span class="sm" style="display:block;margin:6px 0">H/M/FA/CN = hits, misses, false alarms, correct negatives. Truth is a satellite rain estimate (20 km max, mean of the two 30-min periods around the target time), not a gauge; rows with the same weather count as separate samples. Treat scores as meaningful only from a few dozen rows, over several days and including dry ones.</span>`;
+  }
+  box.innerHTML = h + "</section>";
+  st.textContent = "OK – verified " + n + " rows" + (waiting ? " · " + waiting + " not yet available" : "");
+}
+/* ---------- C82: METAR WARR (Juanda) as an independent observation, kept apart from the manual log ---------- */
+const MET_KEY = "mjs_metar_v1", MET_PX = "mjs_metar_proxy", MET = { lat: -7.3797, lon: 112.7869 };
+/*MET-BEGIN*/
+function metarDecode(raw) {
+  const w = raw.replace(/=+\s*$/, "").trim().split(/\s+/), o = { raw: w.join(" "), wx: [], cl: [], cb: false, gust: null, vis: null, ws: null, wd: null, T: null, Td: null, qnh: null, dd: null, hh: null, mi: null };
+  const cut = w.findIndex(x => /^(RMK|TEMPO|BECMG|NOSIG)$/.test(x)), body = cut < 0 ? w : w.slice(0, cut);   // trend groups (TEMPO, BECMG) are forecasts, not the observation
+  const tn = x => /^M/.test(x) ? -x.slice(1) : +x;
+  for (const g of body) { let m;
+    if ((m = g.match(/^(\d{2})(\d{2})(\d{2})Z$/))) { o.dd = +m[1]; o.hh = +m[2]; o.mi = +m[3]; }
+    else if ((m = g.match(/^(\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?(KT|MPS)$/))) { const k = m[4] === "KT" ? 0.5144 : 1; o.wd = m[1] === "VRB" ? null : +m[1]; o.ws = +m[2] * k; o.gust = m[3] ? +m[3] * k : null; }
+    else if (g === "CAVOK") o.vis = 9999;
+    else if (/^\d{4}$/.test(g) && o.ws != null && o.vis == null) o.vis = +g;
+    else if ((m = g.match(/^(FEW|SCT|BKN|OVC)(\d{3})(CB|TCU)?$/))) { o.cl.push(g); if (m[3]) o.cb = true; }
+    else if ((m = g.match(/^(M?\d{2})\/(M?\d{2})?$/))) { o.T = tn(m[1]); o.Td = m[2] ? tn(m[2]) : null; }
+    else if ((m = g.match(/^Q(\d{4})$/))) o.qnh = +m[1];
+    else if (g.length >= 2 && /^(?:[-+]|VC)?(?:MI|BC|PR|DR|BL|SH|TS|FZ)*(?:DZ|RA|SN|SG|PL|GR|GS|UP|BR|FG|FU|HZ|DU|SA|SQ|FC|SS|DS)*$/.test(g)) o.wx.push(g);
+  }
+  const at = x => !/^VC/.test(x);   // VC = within 8-16 km of the airport, not at it
+  o.ts = o.wx.some(x => at(x) && /TS/.test(x)); o.vcts = o.wx.some(x => /^VCTS/.test(x));
+  o.rain = o.wx.some(x => at(x) && /(RA|DZ|SH|SN|GR|GS)/.test(x));
+  return o;
+}
+function metarTime(o, ref) {   // day-of-month only in the report: take the month (previous, this, next) whose date is nearest to ref
+  if (o.dd == null) return null; const r = new Date(ref); let best = null;
+  for (const dm of [-1, 0, 1]) { const t = Date.UTC(r.getUTCFullYear(), r.getUTCMonth() + dm, o.dd, o.hh, o.mi); if (new Date(t).getUTCDate() === o.dd && (best == null || Math.abs(t - ref) < Math.abs(best - ref))) best = t; }
+  return best;
+}
+/*MET-END*/
+let METR = (() => { try { const a = JSON.parse(localStorage.getItem(MET_KEY) || "[]"); return Array.isArray(a) ? a.filter(e => e && isFinite(e.t)) : []; } catch (_) { return []; } })();
+function metSave() { try { localStorage.setItem(MET_KEY, JSON.stringify(METR)); return true; } catch (_) { return false; } }
+function metAdd(raw, t) {   // t = ms or null (taken from the report's day/hour/minute)
+  const o = metarDecode(raw); if (!/\bWARR\b/.test(o.raw)) return false; const tt = isFinite(t) && t != null ? t : metarTime(o, metRef); if (tt == null) return false;
+  const e = { t: tt, raw: o.raw, spec: /^SPECI/.test(o.raw) ? 1 : 0, rain: o.rain ? 1 : 0, ts: o.ts ? 1 : 0, vcts: o.vcts ? 1 : 0, cb: o.cb ? 1 : 0, wx: o.wx.join(" "), cl: o.cl.join(" "), vis: o.vis, gust: o.gust, ws: o.ws, wd: o.wd, T: o.T, Td: o.Td, qnh: o.qnh };
+  const i = METR.findIndex(q => q.t === tt && q.spec === e.spec); if (i >= 0) METR[i] = e; else METR.push(e); return true;
+}
+let metRef = Date.now();
+function metRender() {
+  $("metn").textContent = METR.length; METR.sort((a, b) => a.t - b.t); const box = $("metlist"); box.textContent = "";
+  METR.slice(-5).reverse().forEach(e => { const d = document.createElement("div"); d.className = "obsrow"; const x = document.createElement("span"); x.className = "sm";
+    x.textContent = new Date(e.t).toISOString().slice(5, 16).replace("T", " ") + "Z · " + (e.ts ? "TS " : e.vcts ? "VCTS " : "") + (e.wx || (e.rain ? "wet" : "no weather")) + (e.cb ? " · CB/TCU" : "") + (e.T != null ? " · " + e.T + "°C" : "") + (e.vis != null ? " · vis " + e.vis + " m" : ""); d.appendChild(x); box.appendChild(d); });
+}
+function metarJoin(r) {   // nearest report within ±30 min; blank = no report (not dry)
+  const o = { metar_t: null, metar_age_min: null, metar_rain: null, metar_ts: null, metar_vcts: null, metar_cb: null, metar_wx: null, metar_cloud: null, metar_vis_m: null, metar_T_c: null, metar_gust_ms: null, metar_dist_km: null, metar_raw: null };
+  const tr = Date.parse(r.time_utc); if (!isFinite(tr) || !METR.length) return o; let b = null;
+  METR.forEach(e => { const d = Math.abs(e.t - tr); if (d <= 1800e3 && (!b || d < Math.abs(b.t - tr))) b = e; }); if (!b) return o;
+  return { metar_t: new Date(b.t).toISOString().slice(0, 16) + "Z", metar_age_min: Math.round((tr - b.t) / 60000), metar_rain: b.rain, metar_ts: b.ts, metar_vcts: b.vcts, metar_cb: b.cb, metar_wx: b.wx, metar_cloud: b.cl, metar_vis_m: b.vis, metar_T_c: b.T, metar_gust_ms: b.gust == null ? null : +b.gust.toFixed(1), metar_dist_km: isFinite(r.lat_req) && isFinite(r.lon_req) ? +haversineKm(+r.lat_req, +r.lon_req, MET.lat, MET.lon).toFixed(1) : null, metar_raw: b.raw };
+}
+$("metimp").onclick = () => {
+  const ref = $("metref").value.trim(), rt = ref ? Date.parse(ref + "T12:00:00Z") : Date.now(); if (!isFinite(rt)) { $("status").textContent = "Date not understood: use YYYY-MM-DD"; return; } metRef = rt;
+  const lines = $("metpaste").value.split(/=|\n/).map(x => x.trim()).filter(Boolean); let n = 0; lines.forEach(l => { if (metAdd(l, null)) n++; });
+  metSave(); metRender(); $("status").textContent = "Logged: " + n + " of " + lines.length + " pasted lines read as WARR reports"; if (n) $("metpaste").value = "";
+};
+let metLast = 0;
+async function metLoad(silent) {
+  const st = $("status"), u = $("metproxy").value.trim(), T = "https://aviationweather.gov/api/data/metar?ids=WARR&format=json&hours=36", enc = encodeURIComponent(T);
+  const urls = u ? [u + (u.includes("?") ? "&" : "?") + "ids=WARR&format=json&hours=36"] : ["https://corsproxy.io/?url=" + enc, "https://api.allorigins.win/raw?url=" + enc, "https://api.codetabs.com/v1/proxy?quest=" + enc];
+  if (u) try { localStorage.setItem(MET_PX, u); } catch (_) {}
+  if (!silent) st.textContent = "Checking METAR WARR…";
+  const errs = [], hm = () => new Date().toISOString().slice(11, 16) + "Z", ms = x => $("metstat").textContent = x;
+  ms("Trying METAR " + hm() + "…");
+  for (const url of urls) { try {
+    const r = await fetch(url, { cache: "no-store" }); if (!r.ok) throw new Error("HTTP " + r.status);
+    const tx = await r.text(), j = tx.trim() ? JSON.parse(tx) : []; if (!Array.isArray(j)) throw new Error("unexpected reply");
+    let n = 0; j.forEach(q => { const raw = q.rawOb || q.raw_text || ""; const t = typeof q.obsTime === "number" ? q.obsTime * 1000 : Date.parse(String(q.reportTime || "").replace(" ", "T").replace(/Z?$/, "Z")); metRef = isFinite(t) ? t : Date.now(); if (raw && metAdd((q.metarType === "SPECI" && !/^SPECI/.test(raw) ? "SPECI " : "") + raw, isFinite(t) ? t : null)) n++; });
+    metSave(); metRender(); ms(hm() + " · OK via " + new URL(url).host + ": " + j.length + " returned, " + n + " read as WARR reports" + (j.length && !n ? " (format not understood)" : j.length ? "" : " (none in the last 36 h)")); if (!silent) st.textContent = "OK – " + n + " WARR reports loaded (" + j.length + " returned)"; return n;
+  } catch (e) { errs.push(new URL(url).host + ": " + e.message); } }
+  const err = errs.join(" · "); ms(hm() + " · FAILED — " + err);
+  if (!silent) st.textContent = "METAR failed: " + err + " · paste reports instead, or set your own proxy";
+  return 0;
+}
+async function metAuto() { if (Date.now() - metLast < 6e5) return; metLast = Date.now(); try { await metLoad(true); } catch (_) {} }
+$("metfetch").onclick = () => metLoad(false);
+$("metclr").onclick = () => { METR = []; metSave(); metRender(); };
+try { $("metproxy").value = localStorage.getItem(MET_PX) || ""; } catch (_) {}
+metRender();
+$("verify").onclick = verifyRun;
+$("go").onclick = () => { run(); metAuto(); };
 (function () { const st = $("status"), cls = () => { const x = st.textContent || ""; st.classList.toggle("busy", /^(Fetching|Searching|Loading|Checking|Calibrating)/.test(x)); st.classList.toggle("ok", /^(OK|Logged|Calibrated|Coordinates set|CSV:)/.test(x)); };
   new MutationObserver(cls).observe(st, { childList: true, characterData: true, subtree: true }); cls(); })(); $("csv").onclick = downloadCsv;
 
